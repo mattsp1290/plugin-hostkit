@@ -28,21 +28,31 @@ simplified state extraction and does not implement full chunk-table parsing.
 
 ## Scanner helper
 
-Build and install `plugin-scanner` beside your executable, or call
-`scanner::set_scanner_binary(PathBuf)` before scanning. Blacklisted failures are
-persisted under the platform's local data directory in
+`PluginScanner::bundle_to_info` reads a plug-in's categories from its
+`moduleinfo.json` when that file lists them, and otherwise loads the plug-in in a
+`plugin-scanner` helper process so that a crash cannot take your app down. If
+the helper is missing, that step is skipped without an error and the
+subcategories stay empty, so `PluginKind::from_subcategories` returns `Other`.
+
+Cargo does not build binaries from dependencies, so your application ships its
+own helper:
+
+1. Add `src/bin/plugin-scanner.rs` containing
+   `fn main() { plugin_hostkit::scanner_cli_main() }`
+   (see [the downstream wrapper](examples/custom_scanner.rs)).
+2. Run `cargo build`, which puts it beside your executable in `target/debug` or
+   `target/release`, where the scanner looks by default. `cargo run --bin <app>`
+   builds only `<app>`, so build once first.
+3. When packaging, put it next to the main executable (in a macOS app bundle,
+   `Contents/MacOS/`) and sign it with the app. On Windows it is
+   `plugin-scanner.exe`.
+4. Anywhere else, call `scanner::set_scanner_binary(PathBuf)` before the first
+   scan.
+
+Blacklisted failures are persisted under the platform's local data directory in
 `plugin-hostkit/plugin_blacklist.json`. Call `scanner::set_blacklist_path(PathBuf)`
-before the first scan to override that location. Both options are process-wide;
+before the first scan to override that location. Both setters are process-wide;
 a late setter returns the rejected path. `clear_blacklist` permits rescanning.
-
-Cargo does not build binaries from dependencies. A consuming workspace can
-provide its own binary containing:
-
-```rust
-fn main() { plugin_hostkit::scanner_cli_main() }
-```
-
-See [the downstream wrapper](examples/custom_scanner.rs).
 
 ## Platform status
 

@@ -75,6 +75,16 @@ use crate::host::{BusInfo, ProcessConfig, SymbolicSampleSize};
 ///
 /// This type is `Send` but NOT `Sync` — a single instance should only be
 /// accessed from one thread at a time (typical for VST3 offline rendering).
+///
+/// # macOS threading
+///
+/// On macOS, [`terminate`](Self::terminate), and therefore dropping an
+/// instance that was not terminated, runs the plugin teardown on the main
+/// thread via [`run_on_main_sync`](crate::run_on_main_sync). Call it from the
+/// main thread, or from a worker while the main thread services its run loop
+/// (an AppKit application). From a worker with no serviced main loop, such as
+/// a libtest test thread, it panics. Headless tools and tests should drive the
+/// whole lifecycle from `main`, or isolate the plugin in a child process.
 pub struct VstInstance {
     name: String,
     _library: libloading::Library,

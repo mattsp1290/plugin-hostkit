@@ -100,6 +100,10 @@ impl VstInstance {
     }
 
     /// Terminate and release all resources.
+    ///
+    /// On macOS the teardown runs on the main thread and panics when called
+    /// from a worker without a serviced main run loop; see
+    /// [`VstInstance`](crate::VstInstance#macos-threading).
     pub fn terminate(&mut self) -> Result<(), Vst3Error> {
         if self.state == InstanceState::Terminated {
             return Ok(());

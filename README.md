@@ -58,6 +58,9 @@ Plugins process audio in your process and can crash, hang, or corrupt memory.
 Metadata scanning uses a disposable helper with a timeout and persistent blacklist.
 For render isolation, use a child process; see
 [plugin-render-bridge](https://github.com/mattsp1290/plugin-render-bridge).
+On macOS, `VstInstance::terminate` and dropping a live instance run on the
+main thread: call them from `main` or while the main run loop is serviced,
+not from a plain worker or a libtest test thread, where they panic.
 Native faults terminate the process; the host does not jump through Rust or
 foreign frames to recover. `EditorView::from_instance` is unsafe: its instance
 must stay alive and initialized until the editor is closed and dropped. Serialize

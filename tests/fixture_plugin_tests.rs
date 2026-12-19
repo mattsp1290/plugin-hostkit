@@ -67,6 +67,19 @@ fn fixture_lifecycle_produces_audio() -> bool {
     }
     eprintln!("fixture: deactivate");
     instance.deactivate().expect("deactivate");
+    #[cfg(target_os = "macos")]
+    {
+        // No main run loop runs here, so a worker cannot reach the main thread:
+        // terminate must refuse without consuming the instance.
+        eprintln!("fixture: terminate from a worker is refused");
+        instance = std::thread::spawn(move || {
+            let mut on_worker = instance;
+            assert!(on_worker.terminate().is_err());
+            on_worker
+        })
+        .join()
+        .expect("worker panicked");
+    }
     eprintln!("fixture: terminate");
     instance.terminate().expect("terminate");
     assert!(unsafe { plugin_hostkit::EditorView::from_instance(&instance) }.is_err());

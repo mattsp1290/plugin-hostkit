@@ -81,10 +81,12 @@ use crate::host::{BusInfo, ProcessConfig, SymbolicSampleSize};
 /// On macOS, [`terminate`](Self::terminate), and therefore dropping an
 /// instance that was not terminated, runs the plugin teardown on the main
 /// thread via [`run_on_main_sync`](crate::run_on_main_sync). Call it from the
-/// main thread, or from a worker while the main thread services its run loop
-/// (an AppKit application). From a worker with no serviced main loop, such as
-/// a libtest test thread, it panics. Headless tools and tests should drive the
-/// whole lifecycle from `main`, or isolate the plugin in a child process.
+/// main thread, or from a worker while the main run loop is running (e.g. an
+/// AppKit application). From a worker with no running main loop, such as a
+/// libtest test thread, `terminate` returns an error and leaves the instance
+/// live, and a drop logs an error and leaks the plugin. Headless tools and
+/// tests should drive the whole lifecycle from the main thread, or isolate the
+/// plugin in a child process.
 pub struct VstInstance {
     name: String,
     _library: libloading::Library,
@@ -278,8 +280,11 @@ impl VstInstance {
 
 impl Drop for VstInstance {
     fn drop(&mut self) {
-        if self.state != InstanceState::Terminated {
-            let _ = self.terminate();
+        if self.state != InstanceState::Terminated
+            && let Err(error) = self.terminate()
+        {
+            // Never panic here: a panic during unwinding aborts the process.
+            tracing::error!(plugin = %self.name, %error, "plugin not terminated; leaking it");
         }
     }
 }

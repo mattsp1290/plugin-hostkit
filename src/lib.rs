@@ -40,7 +40,7 @@ pub use scanner::{PluginDescriptor, PluginKind, PluginScanner};
 pub mod cli;
 pub use cli::scanner_cli_main;
 
-/// Execute a closure on the macOS main thread (dispatch_sync_f).
+/// Execute a closure on the macOS main thread, via a main run loop source.
 ///
 /// On non-macOS platforms, runs the closure directly on the current thread.
 /// On macOS, executes directly only on the main thread. A worker call requires

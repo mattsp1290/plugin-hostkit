@@ -59,8 +59,9 @@ Metadata scanning uses a disposable helper with a timeout and persistent blackli
 For render isolation, use a child process; see
 [plugin-render-bridge](https://github.com/mattsp1290/plugin-render-bridge).
 On macOS, `VstInstance::terminate` and dropping a live instance run on the
-main thread: call them from `main` or while the main run loop is serviced,
-not from a plain worker or a libtest test thread, where they panic.
+main thread: call them from the main thread or while the main run loop is
+running. From a plain worker or a libtest test thread, `terminate` returns an
+error and a drop logs it and leaks the plugin.
 Native faults terminate the process; the host does not jump through Rust or
 foreign frames to recover. `EditorView::from_instance` is unsafe: its instance
 must stay alive and initialized until the editor is closed and dropped. Serialize

@@ -26,8 +26,8 @@
 //!    `<app>`, so run `cargo build` once first.
 //! 3. When you package the application, put the helper next to the main
 //!    executable, for example in `Contents/MacOS/` of a macOS app bundle, and
-//!    sign it along with the application. On Windows it is
-//!    `plugin-scanner.exe`.
+//!    sign it along with the application. (Windows is not supported in
+//!    0.x; the lookup there expects `plugin-scanner.exe`.)
 //! 4. If the helper lives anywhere else, call [`set_scanner_binary`] before the
 //!    first scan. Examples and integration tests run from other directories:
 //!    in an integration test of the package that defines the helper,

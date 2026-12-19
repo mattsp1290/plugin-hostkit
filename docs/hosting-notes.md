@@ -1,7 +1,5 @@
 # Hosting notes
 
-![Official compatible logo](../assets/compatible-logo.png)
-
 The VST3 interface declarations follow the pinned Steinberg 3.8 MIT headers.
 See [publication audit](publication-audit.md) for source and verification details.
 

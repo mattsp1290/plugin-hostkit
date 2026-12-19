@@ -6,6 +6,8 @@
 //! Metadata scanning runs a `plugin-scanner` helper that your application
 //! ships; see [`scanner`] for the recipe.
 //!
+//! The 0.x releases support macOS and Linux; Windows is not supported.
+//!
 //! ```no_run
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! use plugin_hostkit::{ProcessConfig, VstInstance};

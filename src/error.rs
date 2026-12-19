@@ -1,6 +1,7 @@
 use thiserror::Error;
 
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum Vst3Error {
     #[error("failed to load plugin library: {0}")]
     LoadError(String),

@@ -1,7 +1,5 @@
 # plugin-hostkit
 
-![Official VST Compatible logo](assets/compatible-logo.png)
-
 Rust utilities for hosting VST3 plug-ins: discovery, crash-isolated metadata
 scanning, component and controller lifecycle, state, and native editor views.
 Extracted from the author's multisamples host, with application types and
@@ -56,11 +54,13 @@ a late setter returns the rejected path. `clear_blacklist` permits rescanning.
 
 ## Platform status
 
+The 0.x releases support macOS and Linux.
+
 | Platform | Evidence |
 | --- | --- |
 | macOS | Original host used daily by the author; extracted crate tested locally with Vital. CI runs the mandatory SDK fixture test on Apple silicon. AppKit lifecycle and editor operations require the main thread and a serviced event loop. |
 | Linux | Extracted crate tested locally on Linux x86_64 with the pinned SDK note-expression instrument, including finite, non-silent audio. CI repeats that mandatory fixture test. |
-| Windows | Conditional implementation; not validated. Native editor hosting is not implemented. |
+| Windows | Not supported in 0.x. Conditional code exists but is not validated or tested in CI, and native editor hosting is not implemented. |
 
 ## Safety and limitations
 

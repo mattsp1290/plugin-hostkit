@@ -1,6 +1,7 @@
 # Publication audit
 
-![Official compatible logo](../assets/compatible-logo.png)
+> 2026-12-19: Steinberg's VST Compatible logo has since been removed from the
+> repository, README and package. References to it below are historical.
 
 Audit date: 2026-10-03. Scope: plugin-hostkit H1–H6 only.
 Source snapshot: author's `multisamples` repository at

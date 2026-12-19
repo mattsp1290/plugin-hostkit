@@ -8,7 +8,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # Pinned to the crate's declared rust-version so the MSRV is checked.
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -23,3 +23,6 @@ jobs:
       - run: cargo doc --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
+      # Build the .crate that `cargo publish` would upload and compile it from
+      # the unpacked tarball, so missing files or metadata show up on every PR.
+      - run: cargo package --locked

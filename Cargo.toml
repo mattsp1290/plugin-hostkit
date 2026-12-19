@@ -5,7 +5,11 @@ edition = "2024"
 rust-version = "1.93"
 license = "MIT"
 repository = "https://github.com/mattsp1290/plugin-hostkit"
-description = "Plugin discovery, isolated metadata scanning, and native hosting"
+description = "VST3 plug-in hosting: discovery, isolated metadata scanning, lifecycle, state and native editors"
+documentation = "https://docs.rs/plugin-hostkit"
+readme = "README.md"
+keywords = ["vst3", "plugin", "host", "audio", "daw"]
+categories = ["multimedia::audio", "api-bindings"]
 
 [dependencies]
 dirs = { package = "dirs-next", version = "=2.0.0" }
@@ -38,3 +42,8 @@ harness = false
 [[test]]
 name = "sigsegv_guard_tests"
 harness = false
+
+[package.metadata.docs.rs]
+# Build docs for the two tested platforms, so macOS-only items (Cocoa editor
+# hosting, main-thread dispatch) appear alongside the Linux/X11 ones.
+targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]

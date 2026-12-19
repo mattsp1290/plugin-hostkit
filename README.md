@@ -42,8 +42,8 @@ own helper:
    `target/release`, where the scanner looks by default. `cargo run --bin <app>`
    builds only `<app>`, so build once first.
 3. When packaging, put it next to the main executable (in a macOS app bundle,
-   `Contents/MacOS/`) and sign it with the app. On Windows it is
-   `plugin-scanner.exe`.
+   `Contents/MacOS/`) and sign it with the app. (Windows is not supported in 0.x; the lookup
+   there expects `plugin-scanner.exe`.)
 4. Anywhere else, call `scanner::set_scanner_binary(PathBuf)` before the first
    scan.
 

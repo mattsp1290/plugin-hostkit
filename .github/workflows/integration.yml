@@ -22,8 +22,14 @@ jobs:
           git -C "$RUNNER_TEMP/sdk" submodule update --init --recursive
           # VSTGUI's Objective-C++ sources need the Xcode generator on macOS;
           # Makefiles fail with a missing CMAKE_OBJCXX_COMPILE_OBJECT.
+          # The pinned VSTGUI also trips a libc++ deprecation that the current
+          # Xcode SDK turns into an error under the SDK's -Werror.
           generator=()
-          if [ "$RUNNER_OS" = macOS ]; then generator=(-G Xcode); fi
+          if [ "$RUNNER_OS" = macOS ]; then
+            generator=(-G Xcode
+              -DCMAKE_CXX_FLAGS=-Wno-error=deprecated-declarations
+              -DCMAKE_OBJCXX_FLAGS=-Wno-error=deprecated-declarations)
+          fi
           cmake -S "$RUNNER_TEMP/sdk" -B "$RUNNER_TEMP/sdk-build" "${generator[@]}" -DCMAKE_BUILD_TYPE=Release -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF
           cmake --build "$RUNNER_TEMP/sdk-build" --config Release --target note-expression-synth -j3
       - name: Verify Unix SDK binding declarations

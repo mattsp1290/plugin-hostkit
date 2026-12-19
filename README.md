@@ -29,7 +29,7 @@ simplified state extraction and does not implement full chunk-table parsing.
 ## Scanner helper
 
 `PluginScanner::bundle_to_info` reads a plug-in's categories from its
-`moduleinfo.json` when the bundle has one, and otherwise loads the plug-in in a
+`moduleinfo.json` when that file lists them, and otherwise loads the plug-in in a
 `plugin-scanner` helper process so that a crash cannot take your app down. If
 the helper is missing, that step is skipped without an error and the
 subcategories stay empty, so `PluginKind::from_subcategories` returns `Other`.

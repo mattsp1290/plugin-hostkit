@@ -3,7 +3,7 @@
 //! # Shipping the `plugin-scanner` helper
 //!
 //! [`PluginScanner::bundle_to_info`] reads a plug-in's categories from its
-//! `moduleinfo.json` when the bundle has one. Otherwise it loads the plug-in in
+//! `moduleinfo.json` when that file lists them. Otherwise it loads the plug-in in
 //! a helper process, `plugin-scanner`, so a plug-in that crashes or hangs cannot
 //! take your application down with it. If the helper cannot be found, that step
 //! is skipped without an error: on macOS the vendor and version still come from
@@ -30,7 +30,7 @@
 //!    `plugin-scanner.exe`.
 //! 4. If the helper lives anywhere else, call [`set_scanner_binary`] before the
 //!    first scan. Examples and integration tests run from other directories:
-//!    in a test of the package that defines the helper,
+//!    in an integration test of the package that defines the helper,
 //!    `env!("CARGO_BIN_EXE_plugin-scanner")` gives its path.
 //!
 //! Plug-ins whose helper run crashes, fails or times out are added to a
@@ -142,11 +142,14 @@ impl PluginScanner {
 
     /// Convert a bundle to a PluginDescriptor (metadata extraction).
     ///
-    /// Extracts metadata from the bundle's filesystem structure:
-    /// 1. `Contents/moduleinfo.json` (VST3 SDK 3.7+) — has subcategories, vendor, version
-    /// 2. `Contents/Info.plist` — has bundle identifier for vendor extraction
+    /// Tries these sources in order:
+    /// 1. `Contents/moduleinfo.json` (VST3 SDK 3.7+): subcategories, vendor, version
+    /// 2. `Contents/Info.plist` (macOS): vendor and version fallbacks
+    /// 3. The `plugin-scanner` helper, for subcategories when `moduleinfo.json`
+    ///    lists none; see the [module docs](self) for shipping it.
     ///
-    /// Does NOT load the plugin binary (which can crash the process).
+    /// Never loads the plug-in binary into this process: the helper loads it in
+    /// a child process, so a crash there only blacklists the plug-in.
     #[tracing::instrument(name = "bundle_to_info", skip_all, fields(bundle_name = %bundle.name))]
     pub fn bundle_to_info(bundle: &Vst3Bundle) -> PluginDescriptor {
         let metadata = query_plugin_metadata(bundle);

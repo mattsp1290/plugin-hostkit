@@ -6,10 +6,15 @@
 use plugin_hostkit::{ProcessConfig, Vst3Bundle, VstInstance};
 
 fn main() {
-    fixture_lifecycle_produces_audio();
+    // Print the sentinel only after the instance and library are dropped, so a
+    // crash during teardown fails the run.
+    if fixture_lifecycle_produces_audio() {
+        println!("fixture: passed");
+    }
 }
 
-fn fixture_lifecycle_produces_audio() {
+/// Returns `false` when the fixture is absent and the test was skipped.
+fn fixture_lifecycle_produces_audio() -> bool {
     let Some(path) = std::env::var_os("VST3_TEST_PLUGIN") else {
         assert_ne!(
             std::env::var("REQUIRE_TEST_PLUGIN").as_deref(),
@@ -17,7 +22,7 @@ fn fixture_lifecycle_produces_audio() {
             "VST3_TEST_PLUGIN required"
         );
         println!("SKIPPED: VST3_TEST_PLUGIN unset");
-        return;
+        return false;
     };
     eprintln!("fixture: loading");
     let bundle = Vst3Bundle::from_path(std::path::Path::new(&path)).expect("fixture bundle");
@@ -66,5 +71,5 @@ fn fixture_lifecycle_produces_audio() {
     instance.terminate().expect("terminate");
     assert!(unsafe { plugin_hostkit::EditorView::from_instance(&instance) }.is_err());
     assert!(audible, "note-on must produce non-silent audio");
-    println!("fixture: passed");
+    true
 }

@@ -48,7 +48,7 @@ See [the downstream wrapper](examples/custom_scanner.rs).
 
 | Platform | Evidence |
 | --- | --- |
-| macOS | Original host used daily by the author; extracted crate tested locally with Vital. AppKit lifecycle and editor operations require the main thread and a serviced event loop. |
+| macOS | Original host used daily by the author; extracted crate tested locally with Vital. CI runs the mandatory SDK fixture test on Apple silicon. AppKit lifecycle and editor operations require the main thread and a serviced event loop. |
 | Linux | Extracted crate tested locally on Linux x86_64 with the pinned SDK note-expression instrument, including finite, non-silent audio. CI repeats that mandatory fixture test. |
 | Windows | Conditional implementation; not validated. Native editor hosting is not implemented. |
 
@@ -85,8 +85,8 @@ cargo doc --no-deps
 Plugin-dependent tests print `SKIPPED:` when their fixture is absent.
 `VST3_TEST_PLUGIN` selects the instrument fixture; `REQUIRE_TEST_PLUGIN=1`
 makes a missing fixture fatal. The fixture test sends a note and verifies
-finite, non-silent output. Vital editor and signal tests use custom harnesses
-to preserve main-thread and subprocess behavior.
+finite, non-silent output. The fixture, Vital editor and signal tests use
+custom harnesses to preserve main-thread and subprocess behavior.
 
 See [hosting notes](docs/hosting-notes.md), [publication audit](docs/publication-audit.md),
 and [third-party notices](THIRD-PARTY-NOTICES.md).

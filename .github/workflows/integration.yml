@@ -43,7 +43,7 @@ jobs:
           python3 - "$RUNNER_TEMP/fixture.log" <<'PY'
           import pathlib, sys
           log = pathlib.Path(sys.argv[1]).read_text()
-          assert '1 passed; 0 failed; 0 ignored;' in log, log
+          assert 'fixture: passed' in log, log
           assert 'SKIPPED:' not in log, log
           PY
           cargo run --locked --example load -- "$VST3_TEST_PLUGIN"

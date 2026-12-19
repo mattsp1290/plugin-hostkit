@@ -3,6 +3,8 @@
 //! Lifecycle: load → initialize → setup_processing → activate → process →
 //! deactivate → terminate. Processing and native editors run in-process;
 //! applications should isolate untrusted plugins in a child process.
+//! Metadata scanning runs a `plugin-scanner` helper that your application
+//! ships; see [`scanner`] for the recipe.
 //!
 //! ```no_run
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {

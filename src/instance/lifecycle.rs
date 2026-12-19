@@ -50,7 +50,7 @@ impl VstInstance {
 
         let mut instance = Self {
             name,
-            _library: library,
+            _library: std::mem::ManuallyDrop::new(library),
             config: ProcessConfig::default(),
             state: InstanceState::Loaded,
             bus_info: BusInfo {
@@ -76,7 +76,7 @@ impl VstInstance {
             position_samples: 0,
             tail_samples: None,
             latency_samples: 0,
-            host_context: Box::new(HostContextObj::new()),
+            host_context: std::mem::ManuallyDrop::new(Box::new(HostContextObj::new())),
         };
 
         // Try IPluginFactory3::setHostContext. Steinberg SDK plugins

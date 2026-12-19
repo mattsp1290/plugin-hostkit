@@ -112,6 +112,8 @@ impl VstInstance {
 
         // Check before marking the instance terminated: a dispatch that cannot
         // run would otherwise panic and leave the plugin unreleased for good.
+        // Best effort: a main loop that stops right after this check can still
+        // make run_on_main_sync panic, as before.
         #[cfg(target_os = "macos")]
         if !crate::editor::cocoa_can_dispatch() {
             return Err(Vst3Error::InitFailed(
@@ -172,9 +174,9 @@ impl VstInstance {
             cp_proxy_ctrl: self.cp_proxy_ctrl,
             factory: self.factory,
             factory_vtbl: self.factory_vtbl,
-            library: &self._library as *const libloading::Library,
+            library: &*self._library as *const libloading::Library,
             #[cfg(target_os = "linux")]
-            host_context: &*self.host_context,
+            host_context: &**self.host_context,
             bus_info: self.bus_info.clone(),
             name: self.name.clone(),
         };

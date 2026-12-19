@@ -89,7 +89,8 @@ use crate::host::{BusInfo, ProcessConfig, SymbolicSampleSize};
 /// plugin in a child process.
 pub struct VstInstance {
     name: String,
-    _library: libloading::Library,
+    // ManuallyDrop: unloaded in Drop only after the plugin is terminated.
+    _library: std::mem::ManuallyDrop<libloading::Library>,
     config: ProcessConfig,
     state: InstanceState,
     bus_info: BusInfo,
@@ -123,7 +124,8 @@ pub struct VstInstance {
     // Host context must outlive the plugin — VST3 spec requires it.
     // Box-allocated so the address is stable across VstInstance moves
     // (the factory and component may retain the pointer).
-    host_context: Box<HostContextObj>,
+    // ManuallyDrop: freed in Drop only after the plugin is terminated.
+    host_context: std::mem::ManuallyDrop<Box<HostContextObj>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -262,7 +264,7 @@ impl VstInstance {
     /// `unified_host_qi`, which computes sub-field addresses via `addr_of!`
     /// but never writes through the pointer. No mutation occurs.
     pub(crate) fn host_context_ptr(&self) -> *const com::HostContextObj {
-        &*self.host_context as *const com::HostContextObj
+        &**self.host_context as *const com::HostContextObj
     }
 
     /// Service the Linux IRunLoop: poll registered fds and fire due timers
@@ -284,7 +286,17 @@ impl Drop for VstInstance {
             && let Err(error) = self.terminate()
         {
             // Never panic here: a panic during unwinding aborts the process.
+            // The plugin was never released and may still call into its code
+            // or the host context, so keep both alive for the process lifetime.
             tracing::error!(plugin = %self.name, %error, "plugin not terminated; leaking it");
+            return;
+        }
+        // SAFETY: the plugin is terminated and every interface it handed out is
+        // released, so nothing references the host context or the library any
+        // more. Each field is dropped exactly once, here, in declaration order.
+        unsafe {
+            std::mem::ManuallyDrop::drop(&mut self._library);
+            std::mem::ManuallyDrop::drop(&mut self.host_context);
         }
     }
 }

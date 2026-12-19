@@ -56,6 +56,7 @@ pub struct PluginDescriptor {
 
 /// Broad classification of pipe-separated plugin subcategories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PluginKind {
     Instrument,
     Effect,

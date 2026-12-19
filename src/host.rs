@@ -1,5 +1,6 @@
 /// VST3 processing mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProcessMode {
     Realtime = 0,
     Prefetch = 1,
@@ -40,6 +41,7 @@ impl Default for ProcessConfig {
 
 /// VST3 symbolic sample size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SymbolicSampleSize {
     Float32,
     Float64,

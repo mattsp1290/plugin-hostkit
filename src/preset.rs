@@ -12,6 +12,7 @@ pub struct PresetEntry {
 
 /// The source of a preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PresetOrigin {
     Factory,
     File,

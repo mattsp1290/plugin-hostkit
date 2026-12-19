@@ -8,6 +8,22 @@ product-specific preset scanners removed. MIT licensed; Rust 1.93 or newer.
 VST is a registered trademark of Steinberg Media Technologies GmbH.
 This project is not affiliated with or endorsed by Steinberg.
 
+## Install
+
+```sh
+cargo add plugin-hostkit
+```
+
+This works once 0.2.0 is on crates.io. Until then, depend on the Git
+repository:
+
+```toml
+[dependencies]
+plugin-hostkit = { git = "https://github.com/mattsp1290/plugin-hostkit" }
+```
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Load and process
 
 ```sh

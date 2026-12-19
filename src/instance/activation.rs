@@ -101,12 +101,24 @@ impl VstInstance {
 
     /// Terminate and release all resources.
     ///
-    /// On macOS the teardown runs on the main thread and panics when called
-    /// from a worker without a serviced main run loop; see
-    /// [`VstInstance`](crate::VstInstance#macos-threading).
+    /// On macOS the teardown runs on the main thread. Called from a worker
+    /// while the main run loop is not running, it returns an error and leaves
+    /// the instance untouched, so it can be terminated later from the main
+    /// thread; see [`VstInstance`](crate::VstInstance#macos-threading).
     pub fn terminate(&mut self) -> Result<(), Vst3Error> {
         if self.state == InstanceState::Terminated {
             return Ok(());
+        }
+
+        // Check before marking the instance terminated: a dispatch that cannot
+        // run would otherwise panic and leave the plugin unreleased for good.
+        // Best effort: a main loop that stops right after this check can still
+        // make run_on_main_sync panic, as before.
+        #[cfg(target_os = "macos")]
+        if !crate::editor::cocoa_can_dispatch() {
+            return Err(Vst3Error::InitFailed(
+                "terminate requires the main thread or a running main run loop on macOS".into(),
+            ));
         }
 
         // Snapshot whether we need to deactivate before overwriting state.
@@ -119,7 +131,7 @@ impl VstInstance {
         // VST3 requires terminate() on the main thread. Some plugins clean up ObjC/AppKit resources here — calling from a worker
         // thread dereferences uninitialized thread-local AppKit state → SIGSEGV.
         //
-        // Raw pointers are not Send, but dispatch_sync_f blocks until the
+        // Raw pointers are not Send, but run_on_main_sync blocks until the
         // closure completes, so the pointers are only accessed from one thread
         // at a time. We use a wrapper struct to satisfy the Send bound.
         struct TerminateCtx {
@@ -141,7 +153,7 @@ impl VstInstance {
             bus_info: BusInfo,
             name: String,
         }
-        // SAFETY: Raw pointers are accessed only within dispatch_sync_f which
+        // SAFETY: Raw pointers are accessed only within run_on_main_sync, which
         // blocks the caller — no concurrent access is possible. The library
         // pointer remains valid because self._library outlives the synchronous
         // dispatch (it is dropped when VstInstance is dropped, after terminate
@@ -162,9 +174,9 @@ impl VstInstance {
             cp_proxy_ctrl: self.cp_proxy_ctrl,
             factory: self.factory,
             factory_vtbl: self.factory_vtbl,
-            library: &self._library as *const libloading::Library,
+            library: &*self._library as *const libloading::Library,
             #[cfg(target_os = "linux")]
-            host_context: &*self.host_context,
+            host_context: &**self.host_context,
             bus_info: self.bus_info.clone(),
             name: self.name.clone(),
         };

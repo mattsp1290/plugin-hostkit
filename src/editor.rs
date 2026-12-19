@@ -513,6 +513,13 @@ where
     cocoa::run_on_main_sync(f)
 }
 
+/// Whether `run_on_main_sync` can run now: on the main thread, or with the
+/// main run loop running.
+#[cfg(target_os = "macos")]
+pub(crate) fn cocoa_can_dispatch() -> bool {
+    cocoa::can_dispatch()
+}
+
 /// Bridge to `cocoa::is_main_queue_serviceable` for `is_app_context`.
 #[cfg(target_os = "macos")]
 pub(crate) fn cocoa_is_app_context() -> bool {

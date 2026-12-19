@@ -81,13 +81,16 @@ use crate::host::{BusInfo, ProcessConfig, SymbolicSampleSize};
 /// On macOS, [`terminate`](Self::terminate), and therefore dropping an
 /// instance that was not terminated, runs the plugin teardown on the main
 /// thread via [`run_on_main_sync`](crate::run_on_main_sync). Call it from the
-/// main thread, or from a worker while the main thread services its run loop
-/// (an AppKit application). From a worker with no serviced main loop, such as
-/// a libtest test thread, it panics. Headless tools and tests should drive the
-/// whole lifecycle from `main`, or isolate the plugin in a child process.
+/// main thread, or from a worker while the main run loop is running (e.g. an
+/// AppKit application). From a worker with no running main loop, such as a
+/// libtest test thread, `terminate` returns an error and leaves the instance
+/// live, and a drop logs an error and leaks the plugin. Headless tools and
+/// tests should drive the whole lifecycle from the main thread, or isolate the
+/// plugin in a child process.
 pub struct VstInstance {
     name: String,
-    _library: libloading::Library,
+    // ManuallyDrop: unloaded in Drop only after the plugin is terminated.
+    _library: std::mem::ManuallyDrop<libloading::Library>,
     config: ProcessConfig,
     state: InstanceState,
     bus_info: BusInfo,
@@ -121,7 +124,8 @@ pub struct VstInstance {
     // Host context must outlive the plugin — VST3 spec requires it.
     // Box-allocated so the address is stable across VstInstance moves
     // (the factory and component may retain the pointer).
-    host_context: Box<HostContextObj>,
+    // ManuallyDrop: freed in Drop only after the plugin is terminated.
+    host_context: std::mem::ManuallyDrop<Box<HostContextObj>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -260,7 +264,7 @@ impl VstInstance {
     /// `unified_host_qi`, which computes sub-field addresses via `addr_of!`
     /// but never writes through the pointer. No mutation occurs.
     pub(crate) fn host_context_ptr(&self) -> *const com::HostContextObj {
-        &*self.host_context as *const com::HostContextObj
+        &**self.host_context as *const com::HostContextObj
     }
 
     /// Service the Linux IRunLoop: poll registered fds and fire due timers
@@ -278,8 +282,21 @@ impl VstInstance {
 
 impl Drop for VstInstance {
     fn drop(&mut self) {
-        if self.state != InstanceState::Terminated {
-            let _ = self.terminate();
+        if self.state != InstanceState::Terminated
+            && let Err(error) = self.terminate()
+        {
+            // Never panic here: a panic during unwinding aborts the process.
+            // The plugin was never released and may still call into its code
+            // or the host context, so keep both alive for the process lifetime.
+            tracing::error!(plugin = %self.name, %error, "plugin not terminated; leaking it");
+            return;
+        }
+        // SAFETY: the plugin is terminated and every interface it handed out is
+        // released, so nothing references the host context or the library any
+        // more. Each field is dropped exactly once, here, in declaration order.
+        unsafe {
+            std::mem::ManuallyDrop::drop(&mut self._library);
+            std::mem::ManuallyDrop::drop(&mut self.host_context);
         }
     }
 }

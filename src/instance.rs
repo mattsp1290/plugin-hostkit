@@ -144,7 +144,8 @@ enum InstanceState {
 // SAFETY: VstInstance is Send because:
 // - The COM pointers (component, processor) are exclusively owned: created in
 //   create_instance() via the plugin factory, never shared with any other code,
-//   and released in terminate()/Drop.
+//   and released in terminate()/Drop (or deliberately leaked when terminate
+//   could not finish).
 // - All mutation goes through &mut self methods, preventing concurrent access.
 // - The library handle (_library) keeps the shared library mapped and is also
 //   exclusively owned.
@@ -294,8 +295,9 @@ impl Drop for VstInstance {
             return;
         }
         // SAFETY: terminate returned Ok, so it finished: the plugin is
-        // terminated and every interface it handed out is released, so nothing references the host context or the library any
-        // more. Each field is dropped exactly once, here, in declaration order.
+        // terminated and every interface it handed out is released, so nothing
+        // references the host context or the library any more. Each field is
+        // dropped exactly once, here, in declaration order.
         unsafe {
             std::mem::ManuallyDrop::drop(&mut self._library);
             std::mem::ManuallyDrop::drop(&mut self.host_context);

@@ -105,6 +105,10 @@ impl VstInstance {
     /// while the main run loop is not running, it returns an error and leaves
     /// the instance untouched, so it can be terminated later from the main
     /// thread; see [`VstInstance`](crate::VstInstance#macos-threading).
+    ///
+    /// Calling it again after it finished returns `Ok`. If an earlier call
+    /// panicked part-way, the plug-in may not have been released, so every
+    /// later call returns an error and dropping the instance leaks it.
     pub fn terminate(&mut self) -> Result<(), Vst3Error> {
         if self.released {
             return Ok(());
@@ -220,7 +224,8 @@ impl VstInstance {
             unsafe {
                 // SAFETY: COM pointers are valid if non-null. After release, each
                 // pointer is set to null to prevent double-free. State is already
-                // Terminated so Drop cannot re-enter this method.
+                // Terminated, so if this panics, a later terminate (from Drop
+                // too) returns an error instead of releasing anything twice.
 
                 // Disconnect and release the edit controller
                 if !ctx.controller.is_null() {

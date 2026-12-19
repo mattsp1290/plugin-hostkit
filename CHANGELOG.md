@@ -9,8 +9,7 @@ Git tag.
 
 - Public enums (`Vst3Error`, `ProcessMode`, `SymbolicSampleSize`,
   `PresetOrigin`, `PluginKind`) are `#[non_exhaustive]`: matches outside the
-  crate need a `_` arm, and `ProcessMode` and `SymbolicSampleSize` can no
-  longer be cast with `as` outside the crate (#10).
+  crate need a `_` arm (#10).
 - On macOS, `VstInstance::terminate` called from a thread that cannot reach the
   main thread now returns an error instead of panicking; dropping such an
   instance leaks the plug-in rather than unloading it under itself (#6).

@@ -2,11 +2,16 @@ name: SDK integration
 on: [push, pull_request, workflow_dispatch]
 jobs:
   instrument:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install SDK build dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake pkg-config libx11-dev libxcb-util-dev libxcb-cursor-dev libxcb-keysyms1-dev libxcb-xkb-dev libxkbcommon-x11-dev libcairo2-dev libfontconfig1-dev libfreetype6-dev libgtkmm-3.0-dev
@@ -15,20 +20,32 @@ jobs:
           git clone --no-checkout https://github.com/steinbergmedia/vst3sdk.git "$RUNNER_TEMP/sdk"
           git -C "$RUNNER_TEMP/sdk" checkout --detach 9fad9770f2ae8542ab1a548a68c1ad1ac690abe0
           git -C "$RUNNER_TEMP/sdk" submodule update --init --recursive
-          cmake -S "$RUNNER_TEMP/sdk" -B "$RUNNER_TEMP/sdk-build" -DCMAKE_BUILD_TYPE=Release -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF
-          cmake --build "$RUNNER_TEMP/sdk-build" --target note-expression-synth -j2
+          # VSTGUI's Objective-C++ sources need the Xcode generator on macOS;
+          # Makefiles fail with a missing CMAKE_OBJCXX_COMPILE_OBJECT.
+          # The pinned VSTGUI also trips a libc++ deprecation that the current
+          # Xcode SDK turns into an error under the SDK's -Werror.
+          generator=()
+          if [ "$RUNNER_OS" = macOS ]; then
+            generator=(-G Xcode
+              -DCMAKE_CXX_FLAGS=-Wno-error=deprecated-declarations
+              -DCMAKE_OBJCXX_FLAGS=-Wno-error=deprecated-declarations)
+          fi
+          # CMAKE_BUILD_TYPE applies to Makefiles; Xcode uses --config below.
+          cmake -S "$RUNNER_TEMP/sdk" -B "$RUNNER_TEMP/sdk-build" "${generator[@]}" -DCMAKE_BUILD_TYPE=Release -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF
+          cmake --build "$RUNNER_TEMP/sdk-build" --config Release --target note-expression-synth -j3
       - name: Verify Unix SDK binding declarations
         run: python3 tools/verify_sdk_abi.py "$RUNNER_TEMP/sdk"
       - name: Require real lifecycle and audible output
         env:
           REQUIRE_TEST_PLUGIN: '1'
         run: |
+          set -o pipefail
           export VST3_TEST_PLUGIN="$RUNNER_TEMP/sdk-build/VST3/Release/note-expression-synth.vst3"
           cargo test --locked --test fixture_plugin_tests -- --nocapture 2>&1 | tee "$RUNNER_TEMP/fixture.log"
           python3 - "$RUNNER_TEMP/fixture.log" <<'PY'
           import pathlib, sys
           log = pathlib.Path(sys.argv[1]).read_text()
-          assert '1 passed; 0 failed; 0 ignored;' in log, log
+          assert 'fixture: passed' in log, log
           assert 'SKIPPED:' not in log, log
           PY
           cargo run --locked --example load -- "$VST3_TEST_PLUGIN"

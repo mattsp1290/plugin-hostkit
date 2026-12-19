@@ -1,6 +1,20 @@
+//! Real-instrument lifecycle test against `VST3_TEST_PLUGIN`.
+//!
+//! Uses `harness = false` so the lifecycle runs on the process's main thread:
+//! on macOS, `terminate` dispatches to the main thread, and libtest's worker
+//! threads have no main event loop to dispatch to.
 use plugin_hostkit::{ProcessConfig, Vst3Bundle, VstInstance};
-#[test]
-fn fixture_lifecycle_produces_audio() {
+
+fn main() {
+    // Print the sentinel only after the instance and library are dropped, so a
+    // crash during teardown fails the run.
+    if fixture_lifecycle_produces_audio() {
+        println!("fixture: passed");
+    }
+}
+
+/// Returns `false` when the fixture is absent and the test was skipped.
+fn fixture_lifecycle_produces_audio() -> bool {
     let Some(path) = std::env::var_os("VST3_TEST_PLUGIN") else {
         assert_ne!(
             std::env::var("REQUIRE_TEST_PLUGIN").as_deref(),
@@ -8,7 +22,7 @@ fn fixture_lifecycle_produces_audio() {
             "VST3_TEST_PLUGIN required"
         );
         println!("SKIPPED: VST3_TEST_PLUGIN unset");
-        return;
+        return false;
     };
     eprintln!("fixture: loading");
     let bundle = Vst3Bundle::from_path(std::path::Path::new(&path)).expect("fixture bundle");
@@ -57,4 +71,5 @@ fn fixture_lifecycle_produces_audio() {
     instance.terminate().expect("terminate");
     assert!(unsafe { plugin_hostkit::EditorView::from_instance(&instance) }.is_err());
     assert!(audible, "note-on must produce non-silent audio");
+    true
 }

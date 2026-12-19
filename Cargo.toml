@@ -24,6 +24,10 @@ name = "plugin-scanner"
 path = "src/bin/plugin_scanner.rs"
 
 [[test]]
+name = "fixture_plugin_tests"
+harness = false
+
+[[test]]
 name = "vital_editor_tests"
 harness = false
 

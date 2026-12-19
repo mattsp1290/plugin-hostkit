@@ -2,11 +2,16 @@ name: SDK integration
 on: [push, pull_request, workflow_dispatch]
 jobs:
   instrument:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install SDK build dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake pkg-config libx11-dev libxcb-util-dev libxcb-cursor-dev libxcb-keysyms1-dev libxcb-xkb-dev libxkbcommon-x11-dev libcairo2-dev libfontconfig1-dev libfreetype6-dev libgtkmm-3.0-dev
@@ -16,7 +21,7 @@ jobs:
           git -C "$RUNNER_TEMP/sdk" checkout --detach 9fad9770f2ae8542ab1a548a68c1ad1ac690abe0
           git -C "$RUNNER_TEMP/sdk" submodule update --init --recursive
           cmake -S "$RUNNER_TEMP/sdk" -B "$RUNNER_TEMP/sdk-build" -DCMAKE_BUILD_TYPE=Release -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF
-          cmake --build "$RUNNER_TEMP/sdk-build" --target note-expression-synth -j2
+          cmake --build "$RUNNER_TEMP/sdk-build" --target note-expression-synth -j3
       - name: Verify Unix SDK binding declarations
         run: python3 tools/verify_sdk_abi.py "$RUNNER_TEMP/sdk"
       - name: Require real lifecycle and audible output

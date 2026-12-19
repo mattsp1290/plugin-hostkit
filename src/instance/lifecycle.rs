@@ -53,6 +53,7 @@ impl VstInstance {
             _library: std::mem::ManuallyDrop::new(library),
             config: ProcessConfig::default(),
             state: InstanceState::Loaded,
+            released: false,
             bus_info: BusInfo {
                 num_audio_inputs: 0,
                 num_audio_outputs: 2,

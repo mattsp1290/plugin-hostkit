@@ -93,6 +93,10 @@ pub struct VstInstance {
     _library: std::mem::ManuallyDrop<libloading::Library>,
     config: ProcessConfig,
     state: InstanceState,
+    /// Set once `terminate` has finished releasing the plugin. `state` becomes
+    /// `Terminated` before that dispatch starts, so it alone cannot tell
+    /// whether the plugin was actually released.
+    released: bool,
     bus_info: BusInfo,
     // COM interface pointers
     component: *mut c_void,
@@ -140,7 +144,8 @@ enum InstanceState {
 // SAFETY: VstInstance is Send because:
 // - The COM pointers (component, processor) are exclusively owned: created in
 //   create_instance() via the plugin factory, never shared with any other code,
-//   and released in terminate()/Drop.
+//   and released in terminate()/Drop (or deliberately leaked when terminate
+//   could not finish).
 // - All mutation goes through &mut self methods, preventing concurrent access.
 // - The library handle (_library) keeps the shared library mapped and is also
 //   exclusively owned.
@@ -282,18 +287,17 @@ impl VstInstance {
 
 impl Drop for VstInstance {
     fn drop(&mut self) {
-        if self.state != InstanceState::Terminated
-            && let Err(error) = self.terminate()
-        {
+        if let Err(error) = self.terminate() {
             // Never panic here: a panic during unwinding aborts the process.
             // The plugin was never released and may still call into its code
             // or the host context, so keep both alive for the process lifetime.
             tracing::error!(plugin = %self.name, %error, "plugin not terminated; leaking it");
             return;
         }
-        // SAFETY: the plugin is terminated and every interface it handed out is
-        // released, so nothing references the host context or the library any
-        // more. Each field is dropped exactly once, here, in declaration order.
+        // SAFETY: terminate returned Ok, so it finished: the plugin is
+        // terminated and every interface it handed out is released, so nothing
+        // references the host context or the library any more. Each field is
+        // dropped exactly once, here, in declaration order.
         unsafe {
             std::mem::ManuallyDrop::drop(&mut self._library);
             std::mem::ManuallyDrop::drop(&mut self.host_context);

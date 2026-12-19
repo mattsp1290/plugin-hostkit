@@ -106,14 +106,21 @@ impl VstInstance {
     /// the instance untouched, so it can be terminated later from the main
     /// thread; see [`VstInstance`](crate::VstInstance#macos-threading).
     pub fn terminate(&mut self) -> Result<(), Vst3Error> {
-        if self.state == InstanceState::Terminated {
+        if self.released {
             return Ok(());
+        }
+        if self.state == InstanceState::Terminated {
+            // An earlier terminate marked the instance terminated but did not
+            // finish (its dispatch panicked), so the plugin may still be live.
+            return Err(Vst3Error::InitFailed(
+                "an earlier terminate did not finish; the plugin was not released".into(),
+            ));
         }
 
         // Check before marking the instance terminated: a dispatch that cannot
         // run would otherwise panic and leave the plugin unreleased for good.
         // Best effort: a main loop that stops right after this check can still
-        // make run_on_main_sync panic, as before.
+        // make run_on_main_sync panic; see `released` below.
         #[cfg(target_os = "macos")]
         if !crate::editor::cocoa_can_dispatch() {
             return Err(Vst3Error::InitFailed(
@@ -124,8 +131,10 @@ impl VstInstance {
         // Snapshot whether we need to deactivate before overwriting state.
         let was_active = self.state == InstanceState::Active;
 
-        // Set Terminated FIRST: if any COM call below crashes or panics,
-        // Drop will not re-enter terminate().
+        // Set Terminated FIRST so nothing re-enters the dispatch. If it panics
+        // (a plugin call or a main loop stopping under it), `released` stays
+        // false: a later terminate returns an error and Drop leaks the plugin
+        // and library instead of unloading code the plugin may still run.
         self.state = InstanceState::Terminated;
 
         // VST3 requires terminate() on the main thread. Some plugins clean up ObjC/AppKit resources here — calling from a worker
@@ -313,6 +322,9 @@ impl VstInstance {
 
             tracing::debug!(plugin = %ctx.name, "terminated");
         });
+
+        // The dispatch returned, so the closure ran to the end.
+        self.released = true;
 
         // Write back nulled pointers from the dispatched closure
         self.component = std::ptr::null_mut();

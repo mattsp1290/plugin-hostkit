@@ -82,6 +82,8 @@ fn fixture_lifecycle_produces_audio() -> bool {
     }
     eprintln!("fixture: terminate");
     instance.terminate().expect("terminate");
+    // A finished terminate is idempotent; drop then unloads the library.
+    instance.terminate().expect("second terminate");
     assert!(unsafe { plugin_hostkit::EditorView::from_instance(&instance) }.is_err());
     assert!(audible, "note-on must produce non-silent audio");
     true

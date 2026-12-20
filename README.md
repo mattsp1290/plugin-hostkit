@@ -10,19 +10,13 @@ This project is not affiliated with or endorsed by Steinberg.
 
 ## Install
 
-```sh
-cargo add plugin-hostkit
-```
-
-This works once 0.2.0 is on crates.io. Until then, depend on the Git
-repository:
-
 ```toml
 [dependencies]
-plugin-hostkit = { git = "https://github.com/mattsp1290/plugin-hostkit" }
+plugin-hostkit = { git = "https://github.com/mattsp1290/plugin-hostkit", tag = "v0.2.0" }
 ```
 
-Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Releases are Git tags; the crate is not on crates.io. Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Load and process
 

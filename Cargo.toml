@@ -6,7 +6,6 @@ rust-version = "1.93"
 license = "MIT"
 repository = "https://github.com/mattsp1290/plugin-hostkit"
 description = "VST3 plug-in hosting: discovery, isolated metadata scanning, lifecycle, state and native editors"
-documentation = "https://docs.rs/plugin-hostkit"
 readme = "README.md"
 include = ["src/**", "tests/**", "examples/**", "docs/**", "Cargo.toml", "Cargo.lock", "LICENSE", "README.md", "CHANGELOG.md", "THIRD-PARTY-NOTICES.md"]
 keywords = ["vst3", "plugin", "host", "audio", "daw"]

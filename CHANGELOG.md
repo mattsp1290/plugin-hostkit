@@ -1,9 +1,9 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-20)
 
-First release intended for crates.io. Version 0.1.0 exists only as the `v0.1.0`
-Git tag.
+Released as the `v0.2.0` Git tag. Not published to crates.io; depend on the
+tag instead (see the README).
 
 ### Breaking
 

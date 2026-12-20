@@ -3,8 +3,8 @@
 > 2026-12-19: Steinberg's VST Compatible logo has since been removed from the
 > repository, README and package. References to it below are historical.
 >
-> 2026-12-19: version 0.2.0 is being prepared for crates.io; the Git-only
-> release scope below is historical.
+> 2026-12-20: 0.2.0 is released as the `v0.2.0` Git tag and is not published
+> to crates.io. The release record below is historical.
 
 Audit date: 2026-10-03. Scope: plugin-hostkit H1–H6 only.
 Source snapshot: author's `multisamples` repository at

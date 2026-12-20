@@ -12,10 +12,11 @@ This project is not affiliated with or endorsed by Steinberg.
 
 ```toml
 [dependencies]
-plugin-hostkit = { git = "https://github.com/mattsp1290/plugin-hostkit", tag = "v0.2.0" }
+plugin-hostkit = { git = "https://github.com/mattsp1290/plugin-hostkit", rev = "2373022791629214c2a062cf551cebc46d65421b" }
 ```
 
-Releases are Git tags; the crate is not on crates.io. Changes are listed in
+0.2.0 is commit `2373022` on `main`; releases are pinned commits, with no
+Git tag or crates.io release. Changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Load and process

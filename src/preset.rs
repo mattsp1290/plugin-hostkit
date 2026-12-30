@@ -57,8 +57,12 @@ impl PresetManager {
         presets
     }
 
-    /// Load a .vstpreset file into raw bytes.
-    /// The caller is responsible for applying the state to a VstInstance.
+    /// Read the component and controller state from a .vstpreset file.
+    /// The caller is responsible for applying them to a VstInstance; see
+    /// [`PresetData`].
+    ///
+    /// Returns an error when the file has a VST3 header but is damaged or holds
+    /// no component state.
     pub fn load_preset_file(path: &Path) -> Result<PresetData, Vst3Error> {
         let data = std::fs::read(path).map_err(Vst3Error::Io)?;
         PresetData::parse(&data)
@@ -100,44 +104,95 @@ impl PresetManager {
 }
 
 /// Parsed .vstpreset file data.
+///
+/// To restore a preset, pass `component_state` to
+/// [`VstInstance::set_state`](crate::VstInstance::set_state), then, if it is
+/// not empty, `controller_state` to
+/// [`VstInstance::set_controller_state`](crate::VstInstance::set_controller_state).
 #[derive(Debug, Clone)]
 pub struct PresetData {
-    /// Raw component state bytes.
+    /// Component (audio processor) state: the file's `Comp` chunk, or the whole
+    /// file when it has no VST3 header.
     pub component_state: Vec<u8>,
-    /// Raw controller state bytes (may be empty).
+    /// Edit controller state: the file's `Cont` chunk. Empty when absent.
     pub controller_state: Vec<u8>,
 }
 
+/// Magic, version, class ID and chunk list offset.
+const HEADER_LEN: usize = 48;
+/// Position of the chunk list offset in the header.
+const LIST_OFFSET_POS: usize = 40;
+
 impl PresetData {
-    /// Parse a .vstpreset binary file.
+    /// Parse the contents of a `.vstpreset` file.
     ///
-    /// VST3 preset format:
-    /// - Header: "VST3" magic + version + class ID
-    /// - Chunk list with component and controller state
+    /// Layout, with little-endian integers:
+    /// - header: `VST3`, `i32` version, 32-character class ID, `i64` offset of
+    ///   the chunk list
+    /// - chunk data
+    /// - chunk list: `List`, `i32` count, then per chunk a 4-byte ID, `i64`
+    ///   offset and `i64` size
+    ///
+    /// Data without the `VST3` magic is taken as raw component state. A file
+    /// that has the magic but no readable component chunk is an error, because
+    /// passing its bytes on could load the wrong sound.
     fn parse(data: &[u8]) -> Result<Self, Vst3Error> {
-        // Simplified parsing — full format has a chunk list
-        // For a minimal implementation, treat the entire blob as component state
         if data.len() < 4 {
-            return Err(Vst3Error::InitFailed("preset file too small".into()));
+            return Err(invalid("file too small"));
         }
-
-        // Check for VST3 magic bytes
-        let has_header = data.starts_with(b"VST3");
-
-        if has_header && data.len() > 48 {
-            // Skip the header (typically 48 bytes), rest is state
-            Ok(Self {
-                component_state: data[48..].to_vec(),
-                controller_state: Vec::new(),
-            })
-        } else {
-            // Treat entire file as component state
-            Ok(Self {
+        if !data.starts_with(b"VST3") {
+            return Ok(Self {
                 component_state: data.to_vec(),
                 controller_state: Vec::new(),
-            })
+            });
         }
+        if data.len() < HEADER_LEN {
+            return Err(invalid("truncated header"));
+        }
+
+        let list = read_i64(data, LIST_OFFSET_POS)
+            .and_then(|offset| data.get(offset..))
+            .and_then(|list| list.strip_prefix(b"List"))
+            .ok_or_else(|| invalid("chunk list not found"))?;
+        let (count, entries) = list
+            .split_first_chunk::<4>()
+            .ok_or_else(|| invalid("truncated chunk list"))?;
+        let count = usize::try_from(i32::from_le_bytes(*count))
+            .map_err(|_| invalid("negative chunk count"))?;
+
+        const ENTRY_LEN: usize = 20;
+        let entries = count
+            .checked_mul(ENTRY_LEN)
+            .and_then(|len| entries.get(..len))
+            .ok_or_else(|| invalid("truncated chunk list"))?;
+
+        // As in the SDK, the first chunk with a given ID wins.
+        let chunk = |id: &[u8; 4]| -> Result<Option<Vec<u8>>, Vst3Error> {
+            let Some(entry) = entries.chunks_exact(ENTRY_LEN).find(|e| e.starts_with(id)) else {
+                return Ok(None);
+            };
+            read_i64(entry, 4)
+                .zip(read_i64(entry, 12))
+                .and_then(|(offset, size)| data.get(offset..offset.checked_add(size)?))
+                .map(|bytes| Some(bytes.to_vec()))
+                .ok_or_else(|| invalid("chunk outside the file"))
+        };
+
+        Ok(Self {
+            component_state: chunk(b"Comp")?.ok_or_else(|| invalid("no component state"))?,
+            controller_state: chunk(b"Cont")?.unwrap_or_default(),
+        })
     }
+}
+
+fn invalid(reason: &str) -> Vst3Error {
+    Vst3Error::StateError(format!("invalid .vstpreset file: {reason}"))
+}
+
+/// A little-endian `i64` at `pos`, or `None` if it is out of bounds or negative.
+fn read_i64(data: &[u8], pos: usize) -> Option<usize> {
+    let bytes = data.get(pos..)?.first_chunk::<8>()?;
+    usize::try_from(i64::from_le_bytes(*bytes)).ok()
 }
 
 /// Recursively scan a directory for .vstpreset files.
@@ -318,15 +373,6 @@ mod tests {
         let data = vec![0u8; 100];
         let preset = PresetData::parse(&data).unwrap();
         assert_eq!(preset.component_state.len(), 100);
-    }
-
-    #[test]
-    fn parse_with_vst3_header() {
-        let mut data = b"VST3".to_vec();
-        data.extend_from_slice(&[0u8; 44]); // pad to 48 bytes header
-        data.extend_from_slice(&[1, 2, 3, 4]); // state
-        let preset = PresetData::parse(&data).unwrap();
-        assert_eq!(preset.component_state, vec![1, 2, 3, 4]);
     }
 
     #[test]

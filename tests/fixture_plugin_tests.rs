@@ -3,6 +3,9 @@
 //! Uses `harness = false` so the lifecycle runs on the process's main thread:
 //! on macOS, `terminate` dispatches to the main thread, and libtest's worker
 //! threads have no main event loop to dispatch to.
+mod common;
+
+use plugin_hostkit::preset::PresetManager;
 use plugin_hostkit::{ProcessConfig, Vst3Bundle, VstInstance};
 
 fn main() {
@@ -32,6 +35,19 @@ fn fixture_lifecycle_produces_audio() -> bool {
     assert!(unsafe { plugin_hostkit::EditorView::from_instance(&instance) }.is_err());
     eprintln!("fixture: initialize");
     instance.initialize().expect("initialize");
+    eprintln!("fixture: restore state from a .vstpreset file");
+    let state = instance.get_state().expect("get_state");
+    assert!(!state.is_empty(), "fixture has component state");
+    let preset_dir = tempfile::tempdir().expect("preset dir");
+    let preset_path = preset_dir.path().join("Fixture.vstpreset");
+    let bytes = common::vstpreset(&[(b"Comp", &state), (b"Info", b"<MetaInfo/>")]);
+    std::fs::write(&preset_path, bytes).expect("write preset");
+    let preset = PresetManager::load_preset_file(&preset_path).expect("load preset");
+    assert_eq!(preset.component_state, state);
+    instance
+        .set_state(&preset.component_state)
+        .expect("set_state");
+    assert_eq!(instance.get_state().expect("get_state"), state);
     eprintln!("fixture: setup_processing");
     instance
         .setup_processing(ProcessConfig::default())

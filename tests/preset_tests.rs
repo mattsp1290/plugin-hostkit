@@ -1,7 +1,7 @@
 //! Integration tests for VST3 preset management.
 
 mod common;
-use common::create_fake_preset;
+use common::{create_fake_preset, vstpreset};
 use plugin_hostkit::Vst3Error;
 use plugin_hostkit::preset::{PresetData, PresetManager};
 
@@ -13,27 +13,6 @@ fn load_preset_via_manager() {
     // Use the public load_preset_file API
     let data = PresetManager::load_preset_file(&preset_path).unwrap();
     assert!(!data.component_state.is_empty());
-}
-
-/// Bytes of a `.vstpreset` file laid out the way the VST3 SDK writes it: a
-/// 48-byte header, the chunk data, then the chunk list the header points to.
-fn vstpreset(chunks: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
-    let mut data = b"VST3".to_vec();
-    data.extend_from_slice(&1i32.to_le_bytes()); // format version
-    data.extend_from_slice(b"0123456789ABCDEF0123456789ABCDEF"); // class ID
-    data.extend_from_slice(&0i64.to_le_bytes()); // chunk list offset, set below
-    let mut list = b"List".to_vec();
-    list.extend_from_slice(&(chunks.len() as i32).to_le_bytes());
-    for (id, bytes) in chunks {
-        list.extend_from_slice(*id);
-        list.extend_from_slice(&(data.len() as i64).to_le_bytes());
-        list.extend_from_slice(&(bytes.len() as i64).to_le_bytes());
-        data.extend_from_slice(bytes);
-    }
-    let list_offset = data.len() as i64;
-    data[40..48].copy_from_slice(&list_offset.to_le_bytes());
-    data.extend_from_slice(&list);
-    data
 }
 
 fn load_bytes(data: &[u8]) -> Result<PresetData, Vst3Error> {

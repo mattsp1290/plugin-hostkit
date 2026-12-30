@@ -38,9 +38,11 @@ boundary suitable for keeping a production process alive after memory faults.
 
 ## Presets and processing
 
-Standard preset discovery is filesystem-based. The inherited parser handles
-minimal state blobs; full SDK chunk-table parsing and IUnitInfo enumeration
-are not implemented. Processing accepts note-on/off tuples with block sample
-offsets and mutable channel slices. Use `primary_output_channels()` after setup for the negotiated channel count.
+Standard preset discovery is filesystem-based. The parser finds the component
+(`Comp`) and controller (`Cont`) chunks through the file's chunk list; other
+chunks and the class ID are ignored. Files without a VST3 header are taken as
+raw component state. IUnitInfo enumeration is not implemented.
+
+Processing accepts note-on/off tuples with block sample offsets and mutable channel slices. Use `primary_output_channels()` after setup for the negotiated channel count.
 The crate rejects invalid lengths, block sizes, sample formats, and MIDI ranges
 before processing audio; these checks cannot defend against a faulty plugin.

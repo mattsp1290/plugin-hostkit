@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.1 (unreleased)
+
+### Fixed
+
+- `PresetManager::load_preset_file` reads the component and controller state
+  from the `.vstpreset` chunk list. Before, everything after the header
+  (controller state, metadata and the chunk list included) was returned as
+  component state, which a plug-in may reject or misread, and
+  `controller_state` was always empty.
+
+### Changed
+
+- A file with a VST3 header that is truncated, has a broken chunk list or holds
+  no component state is now an error. Files without the header are still
+  returned whole as component state.
+
 ## 0.2.0 (2026-12-20)
 
 Released as commit `2373022` on `main`. There is no Git tag or crates.io

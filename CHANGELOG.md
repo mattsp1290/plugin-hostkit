@@ -2,6 +2,9 @@
 
 ## 0.2.1 (2026-12-31)
 
+Released as commit `7751034` on `main`. There is no Git tag or crates.io
+release; pin the commit with `rev` (see the README).
+
 ### Fixed
 
 - `PresetManager::load_preset_file` reads the component and controller state

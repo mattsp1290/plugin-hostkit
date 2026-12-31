@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 (unreleased)
+## 0.2.1 (2026-12-31)
 
 ### Fixed
 
@@ -12,9 +12,9 @@
 
 ### Changed
 
-- A file with a VST3 header that is truncated, has a broken chunk list or holds
-  no component state is now an error. Files without the header are still
-  returned whole as component state.
+- A file with a VST3 header that is truncated, has a broken chunk list or has no
+  component chunk is now an error. Files without the header are still returned
+  whole as component state.
 
 ## 0.2.0 (2026-12-20)
 

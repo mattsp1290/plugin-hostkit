@@ -54,6 +54,12 @@ fn controller_chunk_is_optional() {
 }
 
 #[test]
+fn first_chunk_with_an_id_wins() {
+    let preset = load_bytes(&vstpreset(&[(b"Comp", &[1]), (b"Comp", &[2])])).unwrap();
+    assert_eq!(preset.component_state, [1]);
+}
+
+#[test]
 fn file_without_vst3_header_is_raw_component_state() {
     let raw: Vec<u8> = (0..64).collect();
     let preset = load_bytes(&raw).unwrap();
@@ -90,8 +96,11 @@ fn damaged_vst3_files_are_rejected() {
         assert!(patched(comp_size, &value.to_le_bytes()).is_err());
     }
 
-    let no_component = vstpreset(&[(b"Cont", &[5, 6])]);
-    assert!(load_bytes(&no_component).is_err());
+    let cont_offset = list + 8 + 20 + 4;
+    assert!(patched(cont_offset, &i64::MAX.to_le_bytes()).is_err());
+
+    assert!(load_bytes(&vstpreset(&[])).is_err());
+    assert!(load_bytes(&vstpreset(&[(b"Cont", &[5, 6])])).is_err());
 }
 
 #[test]

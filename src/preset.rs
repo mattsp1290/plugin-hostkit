@@ -61,8 +61,8 @@ impl PresetManager {
     /// The caller is responsible for applying them to a VstInstance; see
     /// [`PresetData`].
     ///
-    /// Returns an error when the file has a VST3 header but is damaged or holds
-    /// no component state.
+    /// Returns an error when the file has a VST3 header but is damaged or has no
+    /// component chunk.
     pub fn load_preset_file(path: &Path) -> Result<PresetData, Vst3Error> {
         let data = std::fs::read(path).map_err(Vst3Error::Io)?;
         PresetData::parse(&data)
@@ -179,14 +179,14 @@ impl PresetData {
         };
 
         Ok(Self {
-            component_state: chunk(b"Comp")?.ok_or_else(|| invalid("no component state"))?,
+            component_state: chunk(b"Comp")?.ok_or_else(|| invalid("no component chunk"))?,
             controller_state: chunk(b"Cont")?.unwrap_or_default(),
         })
     }
 }
 
 fn invalid(reason: &str) -> Vst3Error {
-    Vst3Error::StateError(format!("invalid .vstpreset file: {reason}"))
+    Vst3Error::InitFailed(format!("invalid .vstpreset file: {reason}"))
 }
 
 /// A little-endian `i64` at `pos`, or `None` if it is out of bounds or negative.

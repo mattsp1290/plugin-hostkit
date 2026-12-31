@@ -1,8 +1,9 @@
 //! Integration tests for VST3 preset management.
 
 mod common;
-use common::create_fake_preset;
-use plugin_hostkit::preset::PresetManager;
+use common::{create_fake_preset, vstpreset};
+use plugin_hostkit::Vst3Error;
+use plugin_hostkit::preset::{PresetData, PresetManager};
 
 #[test]
 fn load_preset_via_manager() {
@@ -14,20 +15,92 @@ fn load_preset_via_manager() {
     assert!(!data.component_state.is_empty());
 }
 
-#[test]
-fn load_preset_with_vst3_header() {
+fn load_bytes(data: &[u8]) -> Result<PresetData, Vst3Error> {
     let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join("WithHeader.vstpreset");
+    let path = tmp.path().join("Preset.vstpreset");
+    std::fs::write(&path, data).unwrap();
+    PresetManager::load_preset_file(&path)
+}
 
-    let mut data = b"VST3".to_vec();
-    data.extend_from_slice(&[0u8; 44]); // 48-byte header
-    data.extend_from_slice(&[10, 20, 30, 40, 50]);
+#[test]
+fn component_and_controller_chunks_are_separated() {
+    let preset = load_bytes(&vstpreset(&[
+        (b"Comp", &[10, 20, 30, 40, 50]),
+        (b"Cont", &[60, 70]),
+        (b"Info", b"<?xml version=\"1.0\"?><MetaInfo/>"),
+    ]))
+    .unwrap();
+    assert_eq!(preset.component_state, [10, 20, 30, 40, 50]);
+    assert_eq!(preset.controller_state, [60, 70]);
+}
 
-    std::fs::write(&path, &data).unwrap();
+#[test]
+fn chunks_are_found_by_id_not_position() {
+    let preset = load_bytes(&vstpreset(&[
+        (b"Info", b"<MetaInfo/>"),
+        (b"Cont", &[60, 70]),
+        (b"Comp", &[10, 20]),
+    ]))
+    .unwrap();
+    assert_eq!(preset.component_state, [10, 20]);
+    assert_eq!(preset.controller_state, [60, 70]);
+}
 
-    let parsed = PresetManager::load_preset_file(&path).unwrap();
-    assert_eq!(parsed.component_state, vec![10, 20, 30, 40, 50]);
-    assert!(parsed.controller_state.is_empty());
+#[test]
+fn controller_chunk_is_optional() {
+    let preset = load_bytes(&vstpreset(&[(b"Comp", &[1, 2, 3])])).unwrap();
+    assert_eq!(preset.component_state, [1, 2, 3]);
+    assert!(preset.controller_state.is_empty());
+}
+
+#[test]
+fn first_chunk_with_an_id_wins() {
+    let preset = load_bytes(&vstpreset(&[(b"Comp", &[1]), (b"Comp", &[2])])).unwrap();
+    assert_eq!(preset.component_state, [1]);
+}
+
+#[test]
+fn file_without_vst3_header_is_raw_component_state() {
+    let raw: Vec<u8> = (0..64).collect();
+    let preset = load_bytes(&raw).unwrap();
+    assert_eq!(preset.component_state, raw);
+    assert!(preset.controller_state.is_empty());
+}
+
+/// A damaged VST3 file is an error: handing its bytes to the plug-in as state
+/// could load the wrong sound.
+#[test]
+fn damaged_vst3_files_are_rejected() {
+    let good = vstpreset(&[(b"Comp", &[1, 2, 3, 4]), (b"Cont", &[5, 6])]);
+    assert!(load_bytes(&good).is_ok());
+    let list = good.len() - (8 + 2 * 20);
+
+    for len in [4, 47, 48, list, list + 7, good.len() - 1] {
+        assert!(load_bytes(&good[..len]).is_err(), "truncated to {len}");
+    }
+
+    let patched = |at: usize, bytes: &[u8]| {
+        let mut data = good.clone();
+        data[at..at + bytes.len()].copy_from_slice(bytes);
+        load_bytes(&data)
+    };
+    for offset in [0, -1, 48, i64::MIN, i64::MAX] {
+        assert!(patched(40, &offset.to_le_bytes()).is_err(), "list {offset}");
+    }
+    for count in [-1, 3, i32::MAX] {
+        assert!(patched(list + 4, &count.to_le_bytes()).is_err(), "{count}");
+    }
+    let (comp_offset, comp_size) = (list + 12, list + 20);
+    for value in [-1, good.len() as i64 + 1, i64::MAX] {
+        assert!(patched(comp_offset, &value.to_le_bytes()).is_err());
+        assert!(patched(comp_size, &value.to_le_bytes()).is_err());
+    }
+
+    let cont_offset = list + 8 + 20 + 4;
+    assert!(patched(cont_offset, &i64::MAX.to_le_bytes()).is_err());
+
+    assert!(load_bytes(&vstpreset(&[])).is_err());
+    assert!(load_bytes(&vstpreset(&[(b"Cont", &[5, 6])])).is_err());
 }
 
 #[test]

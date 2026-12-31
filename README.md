@@ -32,8 +32,10 @@ accepts the sample rate in hertz as `f64`. See [the load example](examples/load.
 `PluginDescriptor` exposes raw subcategories; `PluginKind::from_subcategories`
 classifies instruments, effects, and other plugins. `PresetManager` discovers
 standard preset files and stores caller-provided factory preset names; querying
-factory programs is currently a stub. The preset parser preserves the original
-simplified state extraction and does not implement full chunk-table parsing.
+factory programs is currently a stub. `PresetManager::load_preset_file` reads the
+component and controller state from a `.vstpreset` file's chunk list and returns
+an error for a damaged file; a file without a VST3 header is taken as raw
+component state. It does not check that the preset belongs to your plug-in.
 
 ## Scanner helper
 
